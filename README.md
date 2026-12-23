@@ -54,10 +54,16 @@ Respondent-level survey data are not included in this repository.
 
 ## Requirements
 
-Python 3 and the following packages:
+The analysis was conducted using Python 3.14 (64-bit) with the following packages:
+
+- NumPy 2.4.0
+- pandas 2.3.3
+- semopy 2.3.11
+
+Install the required dependencies using:
 
 ```bash
-python -m pip install numpy pandas semopy
+python -m pip install -r requirements.txt
 ```
 
 ## Reproducing the analysis
