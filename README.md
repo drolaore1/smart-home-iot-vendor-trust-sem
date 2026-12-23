@@ -13,6 +13,35 @@ This study examines associations between perceived security determinants and ven
 
 The primary model comprises 31 indicators across eight first-order constructs and two correlated higher-order predictors.
 
+## Repository Structure
+
+```text
+smart-home-iot-vendor-trust-sem/
+├── README.md
+├── final_analysis.py
+├── requirements.txt
+├── LICENSE
+├── .gitignore
+├── data/
+│   └── questionnaire_item_mapping.csv
+└── results/
+    ├── all_model_fit_comparison.csv
+    ├── complete_first_order_htmt.csv
+    ├── primary_higher_order_loadings.csv
+    ├── Primary_Model_31_parameters.csv
+    ├── primary_reliability_ave.csv
+    ├── primary_structural_results.csv
+    ├── Sensitivity_TRANS4_parameters.csv
+    ├── Sensitivity_Trust_Wording_parameters.csv
+    ├── structural_sensitivity_comparison.csv
+    ├── trans4_reliability_ave.csv
+    └── trust_wording_cr_ave_comparison.csv
+```
+
+The `data/` directory contains the questionnaire indicator-to-construct mapping. The `results/` directory provides statistical outputs for measurement reliability, discriminant validity, higher-order factor loadings, structural relationships, model fit, and sensitivity analyses.
+
+Respondent-level survey data are not included in this repository.
+
 ## Analysis
 
 `final_analysis.py` performs data preparation and validation, estimates the primary higher-order SEM, and exports standardized parameters, model-fit statistics, composite reliability (CR), average variance extracted (AVE), and first-order HTMT results. It also evaluates:
