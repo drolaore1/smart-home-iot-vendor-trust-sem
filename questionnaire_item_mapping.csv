@@ -1,0 +1,33 @@
+Indicator,Construct_Code,Construct_Name,Model_Role,Primary_Model
+TRANS1,TRANS,Vendor Transparency,Predictor,Yes
+TRANS2,TRANS,Vendor Transparency,Predictor,Yes
+TRANS3,TRANS,Vendor Transparency,Predictor,Yes
+UPDINT1,UPDINT,Update Integrity,Predictor,Yes
+UPDINT2,UPDINT,Update Integrity,Predictor,Yes
+UPDINT3,UPDINT,Update Integrity,Predictor,Yes
+UPDINT4,UPDINT,Update Integrity,Predictor,Yes
+UPDINT5,UPDINT,Update Integrity,Predictor,Yes
+GOV1,GOV,Security Governance,Predictor,Yes
+GOV2,GOV,Security Governance,Predictor,Yes
+GOV3,GOV,Security Governance,Predictor,Yes
+GOV4,GOV,Security Governance,Predictor,Yes
+REG1,REG,Regulatory Expectations,Predictor,Yes
+REG2,REG,Regulatory Expectations,Predictor,Yes
+REG3,REG,Regulatory Expectations,Predictor,Yes
+STD1,STD,Industry Standards,Predictor,Yes
+STD2,STD,Industry Standards,Predictor,Yes
+STD3,STD,Industry Standards,Predictor,Yes
+ECOINT1,ECOINT,Ecosystem Interoperability,Predictor,Yes
+ECOINT2,ECOINT,Ecosystem Interoperability,Predictor,Yes
+ECOINT3,ECOINT,Ecosystem Interoperability,Predictor,Yes
+ECOINT4,ECOINT,Ecosystem Interoperability,Predictor,Yes
+CYBERCL1,CYBERCL,Cybersecurity Climate,Predictor,Yes
+CYBERCL2,CYBERCL,Cybersecurity Climate,Predictor,Yes
+CYBERCL3,CYBERCL,Cybersecurity Climate,Predictor,Yes
+TRUST1,TRUST,Vendor Trust,Outcome,Yes
+TRUST2,TRUST,Vendor Trust,Outcome,Yes
+TRUST3,TRUST,Vendor Trust,Outcome,Yes
+TRUST4,TRUST,Vendor Trust,Outcome,Yes
+TRUST5,TRUST,Vendor Trust,Outcome,Yes
+TRUST6,TRUST,Vendor Trust,Outcome,Yes
+TRANS4,TRANS,Vendor Transparency,Predictor,No - sensitivity only
