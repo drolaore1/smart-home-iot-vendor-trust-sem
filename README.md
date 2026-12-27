@@ -1,7 +1,5 @@
 # smart-home-iot-vendor-trust-sem
-Reproducible Python analysis of organizational and environmental security determinants of vendor trust in smart home IoT systems using covariance-based structural equation modeling.
-
-Reproducible Python analysis for **Organizational and Environmental Security Determinants of Vendor Trust in Smart Home IoT Systems: An Empirical Study**.
+Reproducible Python analysis supporting the study Organizational and Environmental Security Determinants of Vendor Trust in Smart Home IoT Systems: An Empirical Study, using covariance-based structural equation modeling (CB-SEM).
 
 ## Overview
 
@@ -69,6 +67,7 @@ python -m pip install -r requirements.txt
 ## Reproducing the analysis
 
 Place an authorized copy of `Quantitative.csv` alongside `final_analysis.py`, then run:
+Full computational reproduction requires authorized access to the respondent-level dataset because the public repository contains statistical outputs and questionnaire item mappings but not individual survey responses.
 
 ```bash
 python final_analysis.py
@@ -82,10 +81,10 @@ The questionnaire export is expected to contain item wording in the first row, i
 |---|---:|
 | Sample size | 404 |
 | Indicators | 31 |
-| Organizational determinants → Trust (standardized β) | 0.533 |
-| Environmental determinants → Trust (standardized β) | 0.259 |
+| Organizational Security determinants → Trust (standardized β) | 0.533 |
+| Environmental Security determinants → Trust (standardized β) | 0.259 |
 | Higher-order factor correlation | 0.819 |
-| Trust R² | 0.576 |
+| Vendor Trust R² | 0.576 |
 | CFI | 0.910 |
 | TLI | 0.901 |
 | RMSEA | 0.074 |
