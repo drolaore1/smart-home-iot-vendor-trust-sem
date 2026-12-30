@@ -63,6 +63,7 @@ import numpy as np
 import pandas as pd
 
 from semopy import Model, calc_stats
+from tqdm.auto import tqdm
 
 
 # =====================================================================
@@ -400,7 +401,7 @@ def estimate_model(model_name, specification, model_data):
 
     model = Model(specification)
 
-    optimizer = model.fit(model_data)
+    optimizer = model.fit(model_data, obj="MLW")
 
     (
         OUTPUT_DIR / f"{model_name}_optimizer.txt"
@@ -778,6 +779,612 @@ pd.DataFrame(
     OUTPUT_DIR / "primary_structural_results.csv",
     index=False
 )
+
+
+# =====================================================================
+# SECTION 11A: BOOTSTRAP CONFIDENCE INTERVALS AND ADMISSIBILITY
+# =====================================================================
+# Purpose:
+# Estimate 95% percentile bootstrap confidence intervals for the
+# standardized structural relationships in the primary SEM.
+#
+# H1: Organizational Security Determinants -> Vendor Trust
+# H2: Environmental Security Determinants -> Vendor Trust
+#
+# The original 404 observations and 31-indicator model remain unchanged.
+# Bootstrap samples are drawn with replacement.
+#
+# The analysis:
+#   1. Estimates 2,000 bootstrap replications.
+#   2. Displays a live progress bar.
+#   3. Checks model convergence.
+#   4. Checks negative estimated variances.
+#   5. Checks invalid latent-factor correlations.
+#   6. Checks non-finite parameter estimates.
+#   7. Preserves the original converged bootstrap estimates.
+#   8. Separately identifies admissible model solutions.
+#   9. Exports diagnostic and confidence interval results.
+#
+# Large standardized regression coefficients are not automatically
+# classified as inadmissible.
+# =====================================================================
+
+BOOTSTRAP_REPLICATIONS = 2000
+BOOTSTRAP_SEED = 2026
+CONFIDENCE_LEVEL = 0.95
+
+ADMISSIBILITY_TOLERANCE = 1e-8
+
+rng = np.random.default_rng(BOOTSTRAP_SEED)
+
+bootstrap_results = []
+bootstrap_diagnostics = []
+
+failed_replications = 0
+inadmissible_replications = 0
+
+
+# =====================================================================
+# SECTION 11A-1: BOOTSTRAP ADMISSIBILITY FUNCTION
+# =====================================================================
+
+def check_bootstrap_admissibility(parameters):
+    """
+    Evaluate an estimated bootstrap SEM solution.
+
+    Checks:
+        1. Non-finite parameter estimates.
+        2. Negative estimated variances.
+        3. Invalid standardized latent-factor correlations.
+
+    Returns:
+        Dictionary containing diagnostic flags and admissibility.
+    """
+
+    diagnostics = {
+        "Non_Finite_Estimates": False,
+        "Negative_Variance": False,
+        "Invalid_Latent_Correlation": False,
+        "Admissible": True
+    }
+
+    # ---------------------------------------------------------------
+    # 1. Check non-finite parameter estimates.
+    # ---------------------------------------------------------------
+
+    estimates = pd.to_numeric(
+        parameters["Estimate"],
+        errors="coerce"
+    )
+
+    standardized = pd.to_numeric(
+        parameters["Est. Std"],
+        errors="coerce"
+    )
+
+    if (
+        not np.isfinite(estimates).all()
+        or not np.isfinite(standardized).all()
+    ):
+        diagnostics["Non_Finite_Estimates"] = True
+
+    # ---------------------------------------------------------------
+    # 2. Check negative estimated variances.
+    # ---------------------------------------------------------------
+
+    variance_rows = parameters[
+        (parameters["op"] == "~~")
+        &
+        (parameters["lval"] == parameters["rval"])
+    ]
+
+    variances = pd.to_numeric(
+        variance_rows["Estimate"],
+        errors="coerce"
+    )
+
+    if (
+        variances < -ADMISSIBILITY_TOLERANCE
+    ).any():
+        diagnostics["Negative_Variance"] = True
+
+    # ---------------------------------------------------------------
+    # 3. Check standardized latent-factor correlations.
+    # ---------------------------------------------------------------
+
+    latent_constructs = {
+        "ORG",
+        "ENV",
+        "TRANS",
+        "UPDINT",
+        "GOV",
+        "REG",
+        "STD",
+        "ECOINT",
+        "CYBERCL",
+        "TRUST"
+    }
+
+    latent_covariances = parameters[
+        (parameters["op"] == "~~")
+        &
+        (parameters["lval"] != parameters["rval"])
+        &
+        (parameters["lval"].isin(latent_constructs))
+        &
+        (parameters["rval"].isin(latent_constructs))
+    ]
+
+    correlations = pd.to_numeric(
+        latent_covariances["Est. Std"],
+        errors="coerce"
+    )
+
+    if (
+        correlations.abs()
+        > 1 + ADMISSIBILITY_TOLERANCE
+    ).any():
+        diagnostics["Invalid_Latent_Correlation"] = True
+
+    # ---------------------------------------------------------------
+    # 4. Determine overall admissibility.
+    # ---------------------------------------------------------------
+
+    diagnostics["Admissible"] = not any([
+        diagnostics["Non_Finite_Estimates"],
+        diagnostics["Negative_Variance"],
+        diagnostics["Invalid_Latent_Correlation"]
+    ])
+
+    return diagnostics
+
+
+# =====================================================================
+# SECTION 11A-2: RUN BOOTSTRAP ANALYSIS
+# =====================================================================
+
+print("\n" + "=" * 70)
+print("BOOTSTRAP CONFIDENCE INTERVAL AND ADMISSIBILITY ANALYSIS")
+print("=" * 70)
+
+with tqdm(
+    total=BOOTSTRAP_REPLICATIONS,
+    desc="Bootstrap SEM",
+    unit="replication",
+    dynamic_ncols=True,
+    colour="green"
+) as progress:
+
+    for replication in range(BOOTSTRAP_REPLICATIONS):
+
+        replication_id = replication + 1
+
+        # -----------------------------------------------------------
+        # Initialize diagnostic record.
+        # -----------------------------------------------------------
+
+        diagnostic = {
+            "Replication": replication_id,
+            "Converged": False,
+            "Non_Finite_Estimates": False,
+            "Negative_Variance": False,
+            "Invalid_Latent_Correlation": False,
+            "Admissible": False,
+            "Error": ""
+        }
+
+        # -----------------------------------------------------------
+        # 1. Draw bootstrap sample with replacement.
+        # -----------------------------------------------------------
+
+        sampled_indices = rng.integers(
+            low=0,
+            high=len(primary_data),
+            size=len(primary_data)
+        )
+
+        bootstrap_data = primary_data.iloc[
+            sampled_indices
+        ].reset_index(drop=True)
+
+        # -----------------------------------------------------------
+        # 2. Estimate the primary higher-order SEM.
+        # -----------------------------------------------------------
+
+        try:
+
+            bootstrap_model = Model(
+                primary_specification
+            )
+
+            optimizer = bootstrap_model.fit(
+                bootstrap_data,
+                obj="MLW"
+            )
+
+            if not optimizer.success:
+
+                failed_replications += 1
+
+                diagnostic["Error"] = (
+                    "Optimizer did not converge."
+                )
+
+            else:
+
+                diagnostic["Converged"] = True
+
+                # ---------------------------------------------------
+                # 3. Extract standardized parameters.
+                # ---------------------------------------------------
+
+                bootstrap_parameters = bootstrap_model.inspect(
+                    std_est=True
+                )
+
+                # ---------------------------------------------------
+                # 4. Evaluate solution admissibility.
+                # ---------------------------------------------------
+
+                admissibility = check_bootstrap_admissibility(
+                    bootstrap_parameters
+                )
+
+                diagnostic.update(
+                    admissibility
+                )
+
+                if not diagnostic["Admissible"]:
+                    inadmissible_replications += 1
+
+                # ---------------------------------------------------
+                # 5. Extract standardized structural coefficients.
+                # ---------------------------------------------------
+
+                beta_org = get_path(
+                    bootstrap_parameters,
+                    "TRUST",
+                    "ORG"
+                )
+
+                beta_env = get_path(
+                    bootstrap_parameters,
+                    "TRUST",
+                    "ENV"
+                )
+
+                # ---------------------------------------------------
+                # 6. Validate structural coefficient values.
+                # ---------------------------------------------------
+
+                if (
+                    not np.isfinite(beta_org)
+                    or not np.isfinite(beta_env)
+                ):
+
+                    diagnostic["Non_Finite_Estimates"] = True
+                    diagnostic["Admissible"] = False
+
+                    diagnostic["Error"] = (
+                        "Non-finite structural coefficient."
+                    )
+
+                    failed_replications += 1
+
+                else:
+
+                    # Preserve converged estimates regardless of
+                    # admissibility for transparent comparison.
+
+                    bootstrap_results.append({
+                        "Replication": replication_id,
+                        "ORG_to_TRUST": beta_org,
+                        "ENV_to_TRUST": beta_env,
+                        "Admissible": diagnostic["Admissible"]
+                    })
+
+        except Exception as error:
+
+            failed_replications += 1
+
+            diagnostic["Admissible"] = False
+
+            diagnostic["Error"] = (
+                f"{type(error).__name__}: {str(error)[:200]}"
+            )
+
+        # -----------------------------------------------------------
+        # 7. Store diagnostic record.
+        # -----------------------------------------------------------
+
+        bootstrap_diagnostics.append(
+            diagnostic
+        )
+
+        # -----------------------------------------------------------
+        # 8. Update progress bar.
+        # -----------------------------------------------------------
+
+        progress.update(1)
+
+        progress.set_postfix(
+            converged=sum(
+                row["Converged"]
+                for row in bootstrap_diagnostics
+            ),
+            admissible=sum(
+                row["Admissible"]
+                for row in bootstrap_diagnostics
+            ),
+            failed=failed_replications,
+            refresh=False
+        )
+
+
+# =====================================================================
+# SECTION 11B: BOOTSTRAP ADMISSIBILITY DIAGNOSTICS
+# =====================================================================
+
+diagnostics_df = pd.DataFrame(
+    bootstrap_diagnostics
+)
+
+bootstrap_df = pd.DataFrame(
+    bootstrap_results
+)
+
+successful_replications = len(
+    bootstrap_df
+)
+
+admissible_df = bootstrap_df[
+    bootstrap_df["Admissible"]
+].copy()
+
+admissible_replications = len(
+    admissible_df
+)
+
+diagnostic_summary = pd.DataFrame([{
+    "Requested_Replications": BOOTSTRAP_REPLICATIONS,
+    "Converged_Replications": int(
+        diagnostics_df["Converged"].sum()
+    ),
+    "Usable_Coefficient_Replications": successful_replications,
+    "Failed_Replications": failed_replications,
+    "Inadmissible_Replications": int(
+        (
+            diagnostics_df["Converged"]
+            &
+            ~diagnostics_df["Admissible"]
+        ).sum()
+    ),
+    "Non_Finite_Estimates": int(
+        diagnostics_df["Non_Finite_Estimates"].sum()
+    ),
+    "Negative_Variance": int(
+        diagnostics_df["Negative_Variance"].sum()
+    ),
+    "Invalid_Latent_Correlation": int(
+        diagnostics_df["Invalid_Latent_Correlation"].sum()
+    ),
+    "Admissible_Replications": admissible_replications
+}])
+
+# ---------------------------------------------------------------------
+# Export detailed diagnostics.
+# ---------------------------------------------------------------------
+
+diagnostics_df.to_csv(
+    OUTPUT_DIR / "bootstrap_admissibility_diagnostics.csv",
+    index=False
+)
+
+# ---------------------------------------------------------------------
+# Export diagnostic summary.
+# ---------------------------------------------------------------------
+
+diagnostic_summary.to_csv(
+    OUTPUT_DIR / "bootstrap_admissibility_summary.csv",
+    index=False
+)
+
+
+# =====================================================================
+# SECTION 11C: CALCULATE 95% BOOTSTRAP CONFIDENCE INTERVALS
+# =====================================================================
+
+if successful_replications < 1000:
+
+    raise RuntimeError(
+        "Insufficient successful bootstrap replications. "
+        "Review convergence and estimation stability."
+    )
+
+alpha = 1 - CONFIDENCE_LEVEL
+
+confidence_interval_results = []
+
+# ---------------------------------------------------------------------
+# Calculate confidence intervals from all usable estimates and
+# separately from admissible solutions.
+#
+# These are diagnostic comparisons. The admissible-only intervals
+# should not automatically replace the original intervals.
+# ---------------------------------------------------------------------
+
+for hypothesis, predictor, column in [
+    ("H1", "ORG", "ORG_to_TRUST"),
+    ("H2", "ENV", "ENV_to_TRUST")
+]:
+
+    original_beta = get_path(
+        primary_parameters,
+        "TRUST",
+        predictor
+    )
+
+    # ---------------------------------------------------------------
+    # Original percentile interval using all usable estimates.
+    # ---------------------------------------------------------------
+
+    all_estimates = bootstrap_df[
+        column
+    ].to_numpy()
+
+    all_ci_lower = np.quantile(
+        all_estimates,
+        alpha / 2
+    )
+
+    all_ci_upper = np.quantile(
+        all_estimates,
+        1 - alpha / 2
+    )
+
+    # ---------------------------------------------------------------
+    # Diagnostic interval using admissible solutions only.
+    # ---------------------------------------------------------------
+
+    if admissible_replications >= 1000:
+
+        admissible_estimates = admissible_df[
+            column
+        ].to_numpy()
+
+        admissible_ci_lower = np.quantile(
+            admissible_estimates,
+            alpha / 2
+        )
+
+        admissible_ci_upper = np.quantile(
+            admissible_estimates,
+            1 - alpha / 2
+        )
+
+    else:
+
+        admissible_ci_lower = np.nan
+        admissible_ci_upper = np.nan
+
+    confidence_interval_results.append({
+        "Hypothesis": hypothesis,
+        "Predictor": predictor,
+        "Outcome": "TRUST",
+        "Standardized_Beta": original_beta,
+        "All_CI_95_Lower": all_ci_lower,
+        "All_CI_95_Upper": all_ci_upper,
+        "Admissible_CI_95_Lower": admissible_ci_lower,
+        "Admissible_CI_95_Upper": admissible_ci_upper,
+        "All_Usable_Replications": successful_replications,
+        "Admissible_Replications": admissible_replications
+    })
+
+confidence_intervals = pd.DataFrame(
+    confidence_interval_results
+)
+
+
+# =====================================================================
+# SECTION 11D: EXPORT BOOTSTRAP RESULTS
+# =====================================================================
+
+# ---------------------------------------------------------------------
+# Export all usable bootstrap estimates.
+# ---------------------------------------------------------------------
+
+bootstrap_df.to_csv(
+    OUTPUT_DIR / "bootstrap_structural_estimates.csv",
+    index=False
+)
+
+# ---------------------------------------------------------------------
+# Export admissible bootstrap estimates separately.
+# ---------------------------------------------------------------------
+
+admissible_df.to_csv(
+    OUTPUT_DIR / "bootstrap_admissible_estimates.csv",
+    index=False
+)
+
+# ---------------------------------------------------------------------
+# Export confidence interval comparison.
+# ---------------------------------------------------------------------
+
+confidence_intervals.to_csv(
+    OUTPUT_DIR / "bootstrap_confidence_interval_comparison.csv",
+    index=False
+)
+
+# ---------------------------------------------------------------------
+# Preserve the original confidence interval output format.
+# ---------------------------------------------------------------------
+
+primary_ci = confidence_intervals[[
+    "Hypothesis",
+    "Predictor",
+    "Outcome",
+    "Standardized_Beta",
+    "All_CI_95_Lower",
+    "All_CI_95_Upper",
+    "All_Usable_Replications"
+]].copy()
+
+primary_ci.columns = [
+    "Hypothesis",
+    "Predictor",
+    "Outcome",
+    "Standardized_Beta",
+    "CI_95_Lower",
+    "CI_95_Upper",
+    "Bootstrap_Replications"
+]
+
+primary_ci.to_csv(
+    OUTPUT_DIR / "primary_structural_confidence_intervals.csv",
+    index=False
+)
+
+
+# =====================================================================
+# SECTION 11E: DISPLAY FINAL BOOTSTRAP SUMMARY
+# =====================================================================
+
+print("\n" + "=" * 70)
+print("BOOTSTRAP ADMISSIBILITY SUMMARY")
+print("=" * 70)
+
+print(
+    diagnostic_summary.to_string(index=False)
+)
+
+print("\n" + "=" * 70)
+print("95% BOOTSTRAP CONFIDENCE INTERVALS")
+print("=" * 70)
+
+print(
+    confidence_intervals.round(4).to_string(
+        index=False
+    )
+)
+
+print("\nExported files:")
+
+for filename in [
+    "bootstrap_admissibility_diagnostics.csv",
+    "bootstrap_admissibility_summary.csv",
+    "bootstrap_structural_estimates.csv",
+    "bootstrap_admissible_estimates.csv",
+    "bootstrap_confidence_interval_comparison.csv",
+    "primary_structural_confidence_intervals.csv"
+]:
+
+    print(
+        OUTPUT_DIR / filename
+    )
+
+print("\nBootstrap analysis completed.")
+print("=" * 70)
 
 
 # =====================================================================
