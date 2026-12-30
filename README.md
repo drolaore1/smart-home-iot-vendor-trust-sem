@@ -57,6 +57,7 @@ The analysis was conducted using Python 3.14 (64-bit) with the following package
 - NumPy 2.4.0
 - pandas 2.3.3
 - semopy 2.3.11
+- tqdm
 
 Install the required dependencies using:
 
