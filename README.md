@@ -24,10 +24,16 @@ smart-home-iot-vendor-trust-sem/
 │   └── questionnaire_item_mapping.csv
 └── results/
     ├── all_model_fit_comparison.csv
+    ├── bootstrap_admissibility_diagnostics.csv
+    ├── bootstrap_admissibility_summary.csv
+    ├── bootstrap_admissible_estimates.csv
+    ├── bootstrap_confidence_interval_comparison.csv
+    ├── bootstrap_structural_estimates.csv
     ├── complete_first_order_htmt.csv
     ├── primary_higher_order_loadings.csv
     ├── Primary_Model_31_parameters.csv
     ├── primary_reliability_ave.csv
+    ├── primary_structural_confidence_intervals.csv
     ├── primary_structural_results.csv
     ├── Sensitivity_TRANS4_parameters.csv
     ├── Sensitivity_Trust_Wording_parameters.csv
@@ -36,19 +42,27 @@ smart-home-iot-vendor-trust-sem/
     └── trust_wording_cr_ave_comparison.csv
 ```
 
-The `data/` directory contains the questionnaire indicator-to-construct mapping. The `results/` directory provides statistical outputs for measurement reliability, discriminant validity, higher-order factor loadings, structural relationships, model fit, and sensitivity analyses.
+The `data/` directory contains the questionnaire indicator-to-construct mapping. The results/ directory provides statistical outputs for measurement reliability, discriminant validity, higher-order factor loadings, structural relationships, model fit, sensitivity analyses, bootstrap confidence intervals, and bootstrap admissibility assessments.
 
 Respondent-level survey data are not included in this repository.
 
 ## Analysis
 
-`final_analysis.py` performs data preparation and validation, estimates the primary higher-order SEM, and exports standardized parameters, model-fit statistics, composite reliability (CR), average variance extracted (AVE), and first-order HTMT results. It also evaluates:
+`final_analysis.py` performs data preparation and validation, estimates the primary higher-order covariance-based structural equation model (CB-SEM) using the maximum-likelihood Wishart objective (MLW), and exports standardized parameters, model-fit statistics, composite reliability (CR), average variance extracted (AVE), and complete first-order heterotrait–monotrait (HTMT) results.
 
-1. Response-pattern sensitivity (N = 342 after excluding 62 uniform-response observations).
-2. Indicator-wording sensitivity (29 indicators, excluding UPDINT5 and CYBERCL3).
-3. Vendor Transparency sensitivity (32 indicators, including TRANS4).
-4. A single general higher-order factor model.
-5. A correlated first-order factor model.
+The script also performs:
+
+1. Response-pattern sensitivity analysis (N = 342 after excluding 62 uniform-response observations).
+2. Indicator-wording sensitivity analysis (29 indicators, excluding UPDINT5 and CYBERCL3).
+3. Vendor Transparency sensitivity analysis (32 indicators, including TRANS4).
+4. Alternative-model comparison using a single general higher-order security factor.
+5. Alternative-model comparison using seven correlated first-order security factors.
+6. Bootstrap confidence interval estimation using 2,000 resamples with replacement.
+7. Bootstrap admissibility assessment, including convergence, negative estimated variances, non-finite parameter estimates, and invalid latent-factor correlations.
+
+The bootstrap procedure uses a fixed random seed (2026) to support reproducibility. All 2,000 bootstrap replications converged and passed the implemented admissibility checks. The resulting 95% percentile confidence intervals were [0.286, 0.826] for Organizational Security Determinants and [-0.046, 0.505] for Environmental Security Determinants.
+
+The corresponding bootstrap estimates, confidence intervals, and admissibility diagnostics are provided in the `results/` directory.
 
 ## Requirements
 
